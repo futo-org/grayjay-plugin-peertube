@@ -2468,23 +2468,19 @@ function getInstanceInfoText(baseUrl, configResp, aboutResp, statsResp) {
 
 function getAvatarUrl(obj, baseUrl = plugin.config.constants.baseUrl) {
 
-	const relativePath = [
-		obj?.avatar?.path,
-		obj?.channel?.avatar?.path,
-		obj?.account?.avatar?.path,// When channel don't have avatar, fallback to account avatar (if one) 
-		obj?.ownerAccount?.avatar?.path, //found in channel details 
+	const image = [
+		obj?.avatar,
+		obj?.channel?.avatar,
+		obj?.account?.avatar,// When channel don't have avatar, fallback to account avatar (if one) 
+		obj?.ownerAccount?.avatar, //found in channel details 
 		// Peertube v6.0.0 
-		obj?.avatars?.length ? obj.avatars[obj.avatars.length - 1].path : "",//channel 
-		obj?.channel?.avatars?.length ? obj.channel.avatars[obj.channel.avatars.length - 1].path : "",//Videos details 
-		obj?.account?.avatars?.length ? obj.account.avatars[obj.account.avatars.length - 1].path : "",//comments 
-		obj?.ownerAccount?.avatars?.length ? obj.ownerAccount.avatars[obj.ownerAccount.avatars.length - 1].path : ""//channel details 
-	].find(v => v); // Get the first non-empty value 
+		getLargestImage(obj?.avatars),//channel 
+		getLargestImage(obj?.channel?.avatars),//Videos details 
+		getLargestImage(obj?.account?.avatars),//comments 
+		getLargestImage(obj?.ownerAccount?.avatars)//channel details 
+	].find(hasImageUrl);
 
-	if (relativePath) {
-		return `${baseUrl}${relativePath}`;
-	}
-
-	return URLS.PEERTUBE_LOGO;
+	return image ? getImageUrl(image, baseUrl) : URLS.PEERTUBE_LOGO;
 }
 
 /**
@@ -2496,25 +2492,43 @@ function getAvatarUrl(obj, baseUrl = plugin.config.constants.baseUrl) {
 
 function getBannerUrl(obj, baseUrl = plugin.config.constants.baseUrl) {
 
-	const relativePath = [
+	const image = [
 		// PeerTube v6.0.0+ - banners array (get the largest banner)
-		obj?.banners?.length ? obj.banners[obj.banners.length - 1].path : "",
-		obj?.channel?.banners?.length ? obj.channel.banners[obj.channel.banners.length - 1].path : "",
-		obj?.account?.banners?.length ? obj.account.banners[obj.account.banners.length - 1].path : "",
-		obj?.ownerAccount?.banners?.length ? obj.ownerAccount.banners[obj.ownerAccount.banners.length - 1].path : "",
+		getLargestImage(obj?.banners),
+		getLargestImage(obj?.channel?.banners),
+		getLargestImage(obj?.account?.banners),
+		getLargestImage(obj?.ownerAccount?.banners),
 		// Legacy single banner support (if it exists in older versions)
-		obj?.banner?.path,
-		obj?.channel?.banner?.path,
-		obj?.account?.banner?.path,
-		obj?.ownerAccount?.banner?.path
-	].find(v => v); // Get the first non-empty value
-
-	if (relativePath) {
-		return `${baseUrl}${relativePath}`;
-	}
+		obj?.banner,
+		obj?.channel?.banner,
+		obj?.account?.banner,
+		obj?.ownerAccount?.banner
+	].find(hasImageUrl);
 
 	// Return null instead of a fallback banner to maintain clean UI
-	return null;
+	return image ? getImageUrl(image, baseUrl) : null;
+}
+
+/**
+ * Picks the widest image; the array order differs between servers (framatube.org sends largest first).
+ * @param {Array|undefined} images - Avatar or banner list
+ * @returns {object|undefined} The widest image that has a URL
+ */
+function getLargestImage(images) {
+	const withUrl = images?.filter(hasImageUrl);
+	if (!withUrl?.length) {
+		return undefined;
+	}
+	return withUrl.reduce((largest, image) => (image.width > largest.width ? image : largest));
+}
+
+function hasImageUrl(image) {
+	return Boolean(image?.fileUrl || image?.path);
+}
+
+// Some servers send `path` as null with an absolute `fileUrl` (seen on 9.0); 6.x sends `fileUrl` as null.
+function getImageUrl(image, baseUrl) {
+	return image.fileUrl || `${baseUrl}${image.path}`;
 }
 
 /**
