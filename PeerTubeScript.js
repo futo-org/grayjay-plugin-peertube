@@ -1025,9 +1025,7 @@ source.getPlaylist = function(url) {
 		return null;
 	}
 	
-	const thumbnailUrl = playlist.thumbnailPath ? 
-		`${sourceBaseUrl}${playlist.thumbnailPath}` : 
-		URLS.PEERTUBE_LOGO;
+	const thumbnailUrl = getPlaylistThumbnailUrl(playlist, sourceBaseUrl);
 	
 	// Add URL hints using utility functions
 	const channelUrl = addChannelUrlHint(playlist.ownerAccount?.url);
@@ -1221,10 +1219,7 @@ source.getContentDetails = function (url) {
 	const result = new PlatformVideoDetails({
 		id: new PlatformID(PLATFORM, obj.uuid, config.id),
 		name: obj.name,
-		thumbnails: new Thumbnails([new Thumbnail(
-			`${sourceBaseUrl}${obj.thumbnailPath}`,
-			0
-		)]),
+		thumbnails: new Thumbnails(getThumbnailSources(obj, sourceBaseUrl)),
 		author: new PlatformAuthorLink(
 			new PlatformID(PLATFORM, obj.channel.name, config.id),
 			obj.channel.displayName,
@@ -1712,7 +1707,7 @@ function transformVideoResults(data, isSearch, sourceHost) {
 			if (isNSFW && nsfwPolicy === "blur") {
 				thumbnails = new Thumbnails([]);
 			} else {
-				thumbnails = new Thumbnails([new Thumbnail(`${instanceBaseUrl}${v.thumbnailPath}`, 0)]);
+				thumbnails = new Thumbnails(getThumbnailSources(v, instanceBaseUrl));
 			}
 
 			return new PlatformVideo({
@@ -2239,9 +2234,7 @@ function getPlaylistPager(path, params, page, sourceHost = plugin.config.constan
 	const playlistResults = obj.data.map(playlist => {
 		// Determine the base URL for this playlist
 		const playlistBaseUrl = isSearch ? getBaseUrl(playlist.url) : sourceHost;
-		const thumbnailUrl = playlist.thumbnailPath ? 
-			`${playlistBaseUrl}${playlist.thumbnailPath}` : 
-			URLS.PEERTUBE_LOGO;
+		const thumbnailUrl = getPlaylistThumbnailUrl(playlist, playlistBaseUrl);
 			
 		// Add URL hints using utility functions
 		const channelUrl = addChannelUrlHint(playlist.ownerAccount?.url);
@@ -2522,6 +2515,33 @@ function getBannerUrl(obj, baseUrl = plugin.config.constants.baseUrl) {
 
 	// Return null instead of a fallback banner to maintain clean UI
 	return null;
+}
+
+/**
+ * Builds thumbnail sources for a video or playlist, ordered by ascending height as the apps expect.
+ * Some servers send `thumbnailPath` as null (seen on 9.0) and list absolute URLs in `thumbnails`.
+ * @param {object} obj - Video or playlist from the API
+ * @param {string} baseUrl - Base URL used for the relative `thumbnailPath` of older servers
+ * @returns {Thumbnail[]} Thumbnail sources, empty when the server sends none
+ */
+function getThumbnailSources(obj, baseUrl) {
+	const withUrl = (obj.thumbnails ?? []).filter(thumbnail => thumbnail.fileUrl);
+	// The 1:1 entry is a square crop; use it only when nothing else exists
+	const landscape = withUrl.filter(thumbnail => thumbnail.aspectRatio !== "1:1");
+	const chosen = landscape.length ? landscape : withUrl;
+
+	if (chosen.length) {
+		return chosen
+			.sort((first, second) => first.height - second.height)
+			.map(thumbnail => new Thumbnail(thumbnail.fileUrl, thumbnail.height));
+	}
+
+	return obj.thumbnailPath ? [new Thumbnail(`${baseUrl}${obj.thumbnailPath}`, 0)] : [];
+}
+
+function getPlaylistThumbnailUrl(playlist, baseUrl) {
+	const sources = getThumbnailSources(playlist, baseUrl);
+	return sources.length ? sources[sources.length - 1].url : URLS.PEERTUBE_LOGO;
 }
 
 /**
