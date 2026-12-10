@@ -1371,15 +1371,21 @@ source.getSubComments = function (comment) {
 	const commentId = comment.context.id;
 
 	try {
-		// The thread endpoint only accepts top-level comments; replies of replies need the 8.3+ replies endpoint
-		if (comment.context.isReply) {
+		// The thread endpoint only accepts top-level comments: 8.3+ replies use the replies endpoint,
+		// older servers send the whole tree, so their replies carry the thread id to be found in it
+		if (comment.context.isReply && !comment.context.threadId) {
 			return getReplyPager(videoId, commentId, comment.contextUrl, sourceBaseUrl, 0);
 		}
 
-		const [{ body: thread }] = httpGET({ url: `${sourceBaseUrl}/api/v1/videos/${videoId}/comment-threads/${commentId}`, parseResponse: true });
-		const replies = thread.children.map(node => commentNodeToComment(node, comment.contextUrl, sourceBaseUrl));
+		const threadId = comment.context.threadId ?? commentId;
+		const [{ body: thread }] = httpGET({ url: `${sourceBaseUrl}/api/v1/videos/${videoId}/comment-threads/${threadId}`, parseResponse: true });
+		const parentNode = findCommentNode(thread, commentId);
+		if (!parentNode) {
+			return new CommentPager([], false);
+		}
+		const replies = parentNode.children.map(node => commentNodeToComment(node, comment.contextUrl, sourceBaseUrl, threadId));
 		// PeerTube 8.3+ truncates the tree and reports the full reply count in totalChildren
-		const hasMore = thread.totalChildren > replies.length;
+		const hasMore = parentNode.totalChildren > replies.length;
 		return new PeerTubeReplyPager(replies, hasMore, videoId, commentId, comment.contextUrl, sourceBaseUrl, replies.length);
 	} catch (error) {
 		bridge.log("Error getting sub-comments: " + error);
@@ -2248,9 +2254,32 @@ function getReplyPager(videoId, commentId, contextUrl, sourceBaseUrl, start) {
 }
 
 /**
- * Converts a comment tree node ({comment, children, totalChildren}) into a reply Comment
+ * Finds a comment's node in a thread tree, depth first
+ * @returns {Object|null} The node, or null when the comment is not in the tree
  */
-function commentNodeToComment(node, contextUrl, sourceBaseUrl) {
+function findCommentNode(node, commentId) {
+	if (String(node.comment.id) === String(commentId)) {
+		return node;
+	}
+	for (const child of node.children) {
+		const found = findCommentNode(child, commentId);
+		if (found) {
+			return found;
+		}
+	}
+	return null;
+}
+
+/**
+ * Converts a comment tree node ({comment, children, totalChildren}) into a reply Comment
+ * @param {string} [threadId] - Top-level comment of the tree; kept on replies from servers before 8.3
+ */
+function commentNodeToComment(node, contextUrl, sourceBaseUrl, threadId) {
+	const context = { id: (node.comment?.id || 'unknown').toString(), isReply: true };
+	// Without totalChildren (before 8.3) the tree is complete and nested replies are read from it
+	if (node.totalChildren === undefined) {
+		context.threadId = String(threadId);
+	}
 	const accountName = (node.comment?.account?.name || 'unknown').toString();
 	const displayName = (node.comment?.account?.displayName || node.comment?.account?.name || 'Unknown User').toString();
 
@@ -2265,9 +2294,9 @@ function commentNodeToComment(node, contextUrl, sourceBaseUrl) {
 		message: (node.comment?.text || '').toString(),
 		rating: new RatingLikes(node.comment?.likes ?? 0),
 		date: Math.round((new Date(node.comment?.createdAt ?? Date.now())).getTime() / 1000),
-		// totalChildren is 8.3+; older servers only send totalReplies
-		replyCount: node.totalChildren ?? node.comment?.totalReplies ?? 0,
-		context: { id: (node.comment?.id || 'unknown').toString(), isReply: true }
+		// totalChildren is 8.3+; before that the tree is complete and its children are all the replies
+		replyCount: node.totalChildren ?? node.children.length,
+		context
 	});
 }
 
