@@ -233,6 +233,7 @@ source.searchSuggestions = function (query) {
 		if (nsfwPolicy !== 'display') {
 			baseParams.nsfw = false;
 		}
+		applyAIUsageFilter(baseParams);
 
 		// Fetch from enabled sources
 		const requests = [];
@@ -2047,6 +2048,7 @@ function getVideoPager(path, params, page, sourceHost = plugin.config.constants.
 	params = { ...params, start, count };
 
 	applyNSFWFilter(params);
+	applyAIUsageFilter(params);
 
 	const url = `${sourceHost}${path}`;
 
@@ -2082,6 +2084,8 @@ function getMixedVideoPager(localContext, sepiaContext) {
 
 	applyNSFWFilter(localParams);
 	applyNSFWFilter(sepiaParams);
+	applyAIUsageFilter(localParams);
+	applyAIUsageFilter(sepiaParams);
 
 	const localUrl = `${localContext.sourceHost}${localContext.path}?${buildQuery(localParams)}`;
 	const sepiaUrl = `${sepiaContext.sourceHost}${sepiaContext.path}?${buildQuery(sepiaParams)}`;
@@ -3038,6 +3042,21 @@ function applyNSFWFilter(params) {
 	if (params.hasOwnProperty('nsfw')) return;
 	const nsfwPolicy = getNSFWPolicy();
 	params.nsfw = nsfwPolicy === "do_not_list" ? 'false' : 'both';
+}
+
+/**
+ * Sets aiUsageOneOf from the AI content setting, unless a search filter already set it.
+ * PeerTube 9.0+ and Sepia Search honour it; older servers ignore it.
+ * @param {Object} params - Query parameters object to modify in place
+ */
+function applyAIUsageFilter(params) {
+	if (params.hasOwnProperty('aiUsageOneOf')) return;
+	// Allowed values: 1 not specified, 2 no AI, 3 contains AI, 4 AI-generated
+	const allowedByPolicy = [null, [1, 2, 3], [1, 2]];
+	const allowed = allowedByPolicy[parseInt(_settings.aiUsagePolicy) || 0];
+	if (allowed) {
+		params.aiUsageOneOf = allowed;
+	}
 }
 
 /**
