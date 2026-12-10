@@ -423,6 +423,14 @@
 			"default": "false"
 		},
 		{
+			"variable": "aiUsagePolicy",
+			"name": "AI-generated content",
+			"description": "Hide videos based on the creator's AI declaration. Works on PeerTube 9.0+ instances and Sepia Search; older instances show all videos.",
+			"type": "Dropdown",
+			"default": "0",
+			"options": ["Show all", "Hide AI-generated videos", "Hide videos with any AI content"]
+		},
+		{
 			"variable": "AnalyticsHeader",
 			"name": "Analytics",
 			"description": "Viewing activity reporting",
