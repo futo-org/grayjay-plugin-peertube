@@ -7,7 +7,7 @@
 	"sourceUrl": "https://plugins.grayjay.app/PeerTube/PeerTubeConfig.json",
 	"repositoryUrl": "https://gitlab.futo.org/videostreaming/plugins/peertube",
 	"scriptUrl": "./PeerTubeScript.js",
-	"version": 27,
+	"version": 28,
 	"iconUrl": "./peertube.png",
 	"id": "1c291164-294c-4c2d-800d-7bc6d31d0019",
 	"scriptSignature": "",
@@ -479,6 +479,20 @@
 		}
 	],
 	"changelog": {
+		"28": [
+			"Fix: Missing video and playlist thumbnails on some PeerTube 9 instances;",
+			"Fix: Missing avatars and channel banners on some PeerTube 9 instances;",
+			"Fix: Low-resolution avatars on instances that list the largest image first;",
+			"Fix: Only the first replies of a comment loading on PeerTube 8.3+ instances;",
+			"Fix: Replies to replies not loading;",
+			"Feature: Setting to hide AI-generated videos on PeerTube 9 instances and Sepia Search;",
+			"Feature: AI usage search filter (PeerTube 9);",
+			"Feature: Show the creator's AI usage declaration in the video description (PeerTube 9);",
+			"Feature: Show the creator's commercial content declaration in the video description (PeerTube 9);",
+			"Feature: Recommendations come from the instance's recommendation engine on PeerTube 9;",
+			"Feature: Scheduled lives show their planned start date;",
+			"Sync known instances;"
+		],
 		"27": [
 			"Improvement: Support PeerTube federated video redirect to origin instance;",
 			"Improvement: Improve error handling for content details;",
