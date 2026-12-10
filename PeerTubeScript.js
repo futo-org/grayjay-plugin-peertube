@@ -1359,44 +1359,19 @@ source.getSubComments = function (comment) {
 	}
 	
 	const sourceBaseUrl = getBaseUrl(comment.contextUrl);
-	
-	// PeerTube uses a specific endpoint to get a comment thread with its replies
-	// GET /api/v1/videos/{id}/comment-threads/{threadId}
 	const commentId = comment.context.id;
-	const apiUrl = `${sourceBaseUrl}/api/v1/videos/${videoId}/comment-threads/${commentId}`;
-	
+
 	try {
-		const [{ body: obj }] = httpGET({ url: apiUrl, parseResponse: true });
-		
-		// Extract replies from the comment thread response
-		const replies = obj.children || [];
-		
-		const comments = replies.map(v => {
-			// Ensure all string values are properly handled
-			const accountName = (v.comment?.account?.name || 'unknown').toString();
-			const displayName = (v.comment?.account?.displayName || v.comment?.account?.name || 'Unknown User').toString();
-			const messageText = (v.comment?.text || '').toString();
-			const replyCommentId = (v.comment?.id || 'unknown').toString();
-			const platformId = (config.id || 'peertube').toString();
-			
-			return new Comment({
-				contextUrl: comment.contextUrl,
-				author: new PlatformAuthorLink(
-					new PlatformID(PLATFORM, accountName, platformId),
-					displayName,
-					addChannelUrlHint(`${sourceBaseUrl}/c/${accountName}`),
-					getAvatarUrl(v.comment, sourceBaseUrl)
-				),
-				message: messageText,
-				rating: new RatingLikes(v.comment?.likes ?? 0),
-				date: Math.round((new Date(v.comment?.createdAt ?? Date.now())).getTime() / 1000),
-				replyCount: v.comment?.totalReplies ?? 0,
-				context: { id: replyCommentId }
-			});
-		});
-		
-		return new CommentPager(comments, false);
-		
+		// The thread endpoint only accepts top-level comments; replies of replies need the 8.3+ replies endpoint
+		if (comment.context.isReply) {
+			return getReplyPager(videoId, commentId, comment.contextUrl, sourceBaseUrl, 0);
+		}
+
+		const [{ body: thread }] = httpGET({ url: `${sourceBaseUrl}/api/v1/videos/${videoId}/comment-threads/${commentId}`, parseResponse: true });
+		const replies = thread.children.map(node => commentNodeToComment(node, comment.contextUrl, sourceBaseUrl));
+		// PeerTube 8.3+ truncates the tree and reports the full reply count in totalChildren
+		const hasMore = thread.totalChildren > replies.length;
+		return new PeerTubeReplyPager(replies, hasMore, videoId, commentId, comment.contextUrl, sourceBaseUrl, replies.length);
 	} catch (error) {
 		bridge.log("Error getting sub-comments: " + error);
 		return new CommentPager([], false);
@@ -1640,6 +1615,20 @@ class PeerTubeCommentPager extends CommentPager {
 	/** @returns {PeerTubeCommentPager} The next page of comment results */
 	nextPage() {
 		return getCommentPager(this.context.videoId, this.context.params, (this.context.page ?? 0) + 1, this.context.sourceBaseUrl);
+	}
+}
+
+/**
+ * Paginated replies of a PeerTube comment, loaded from the 8.3+ replies endpoint
+ * @extends CommentPager
+ */
+class PeerTubeReplyPager extends CommentPager {
+	constructor(results, hasMore, videoId, commentId, contextUrl, sourceBaseUrl, nextStart) {
+		super(results, hasMore, { videoId, commentId, contextUrl, sourceBaseUrl, nextStart });
+	}
+
+	nextPage() {
+		return getReplyPager(this.context.videoId, this.context.commentId, this.context.contextUrl, this.context.sourceBaseUrl, this.context.nextStart);
 	}
 }
 
@@ -2222,6 +2211,44 @@ function getCommentPager(videoId, params, page, sourceBaseUrl = plugin.config.co
 				context: { id: commentId }
 			});
 		}), obj.total > (start + count), videoId, params, page, sourceBaseUrl);
+}
+
+/**
+ * Fetches direct replies of a comment from the PeerTube 8.3+ replies endpoint
+ * @param {number} start - Index of the first reply to fetch
+ * @returns {PeerTubeReplyPager}
+ */
+function getReplyPager(videoId, commentId, contextUrl, sourceBaseUrl, start) {
+	const count = PAGE_SIZE_DEFAULT;
+	// maxDepth=1 leaves out nested replies; they load when the user opens a reply
+	const url = `${sourceBaseUrl}/api/v1/videos/${videoId}/comments/${commentId}/replies?start=${start}&count=${count}&maxDepth=1`;
+	const [{ body }] = httpGET({ url, parseResponse: true });
+	const replies = body.data.map(node => commentNodeToComment(node, contextUrl, sourceBaseUrl));
+	return new PeerTubeReplyPager(replies, body.total > start + count, videoId, commentId, contextUrl, sourceBaseUrl, start + count);
+}
+
+/**
+ * Converts a comment tree node ({comment, children, totalChildren}) into a reply Comment
+ */
+function commentNodeToComment(node, contextUrl, sourceBaseUrl) {
+	const accountName = (node.comment?.account?.name || 'unknown').toString();
+	const displayName = (node.comment?.account?.displayName || node.comment?.account?.name || 'Unknown User').toString();
+
+	return new Comment({
+		contextUrl,
+		author: new PlatformAuthorLink(
+			new PlatformID(PLATFORM, accountName, (config.id || 'peertube').toString()),
+			displayName,
+			addChannelUrlHint(`${sourceBaseUrl}/c/${accountName}`),
+			getAvatarUrl(node.comment, sourceBaseUrl)
+		),
+		message: (node.comment?.text || '').toString(),
+		rating: new RatingLikes(node.comment?.likes ?? 0),
+		date: Math.round((new Date(node.comment?.createdAt ?? Date.now())).getTime() / 1000),
+		// totalChildren is 8.3+; older servers only send totalReplies
+		replyCount: node.totalChildren ?? node.comment?.totalReplies ?? 0,
+		context: { id: (node.comment?.id || 'unknown').toString(), isReply: true }
+	});
 }
 
 /**
