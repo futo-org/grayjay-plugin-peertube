@@ -1224,9 +1224,11 @@ source.getContentDetails = function (url) {
 		}
 	}
 
-	// PeerTube 9.0+ only; id 1 is "Not specified", the default for almost every video
-	if (obj.aiUsage && obj.aiUsage.id !== 1) {
-		fullDescription = (fullDescription || "") + "\n\nAI usage: " + obj.aiUsage.label;
+	// PeerTube 9.0+ creator declarations; id 1 ("Not specified" / "None") is the default for almost every video
+	for (const [field, title] of [["aiUsage", "AI usage"], ["commercialContent", "Commercial content"]]) {
+		if (obj[field] && obj[field].id !== 1) {
+			fullDescription = (fullDescription || "") + `\n\n${title}: ${obj[field].label}`;
+		}
 	}
 
 	const instanceInfo = getInstanceInfoText(sourceBaseUrl, instanceConfig, aboutResp, statsResp);
