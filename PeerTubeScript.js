@@ -1246,7 +1246,7 @@ source.getContentDetails = function (url) {
 			channelUrl,
 			getAvatarUrl(obj, sourceBaseUrl)
 		),
-		datetime: Math.round((new Date(obj.publishedAt)).getTime() / 1000),
+		datetime: getVideoDatetime(obj),
 		duration: obj.duration,
 		viewCount: obj.isLive ? (obj.viewers ?? obj.views) : obj.views,
 		url: contentUrl,
@@ -1736,13 +1736,24 @@ function transformVideoResults(data, isSearch, sourceHost) {
 					channelUrl,
 					getAvatarUrl(v, instanceBaseUrl)
 				),
-				datetime: Math.round((new Date(v.publishedAt)).getTime() / 1000),
+				datetime: getVideoDatetime(v),
 				duration: v.duration,
 				viewCount: v.isLive ? (v.viewers ?? v.views) : v.views,
 				url: contentUrl,
 				isLive: v.isLive
 			});
 		});
+}
+
+/**
+ * Returns the scheduled start of a live that has not started yet, otherwise the publish date.
+ * Grayjay lists content dated in the future as planned.
+ * @returns {number} Unix timestamp in seconds
+ */
+function getVideoDatetime(video) {
+	// State 4 is "Waiting for live stream"
+	const scheduledStart = video.state?.id === 4 ? video.liveSchedules?.[0]?.startAt : null;
+	return Math.round((new Date(scheduledStart ?? video.publishedAt)).getTime() / 1000);
 }
 
 /**
