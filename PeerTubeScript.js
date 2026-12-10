@@ -1224,6 +1224,11 @@ source.getContentDetails = function (url) {
 		}
 	}
 
+	// PeerTube 9.0+ only; id 1 is "Not specified", the default for almost every video
+	if (obj.aiUsage && obj.aiUsage.id !== 1) {
+		fullDescription = (fullDescription || "") + "\n\nAI usage: " + obj.aiUsage.label;
+	}
+
 	const instanceInfo = getInstanceInfoText(sourceBaseUrl, instanceConfig, aboutResp, statsResp);
 	if (instanceInfo) {
 		fullDescription = (fullDescription || "") + "\n\n" + instanceInfo;
