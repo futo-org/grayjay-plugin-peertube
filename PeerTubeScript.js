@@ -1278,22 +1278,29 @@ source.getContentRecommendations = function (url, obj) {
 	const sourceHost = getBaseUrl(url);
 	const videoId = extractVideoId(url);
 
-	let tagsOneOf = obj?.tags ?? [];
+	let video = obj;
 
-	if (!obj && videoId) {
+	if (!video && videoId) {
 		try {
-			const [{ body: videoData }] = httpGET({ url: `${sourceHost}/api/v1/videos/${videoId}`, parseResponse: true });
-			if (videoData) {
-				tagsOneOf = videoData?.tags ?? []
-			}
+			[{ body: video }] = httpGET({ url: `${sourceHost}/api/v1/videos/${videoId}`, parseResponse: true });
 		} catch (e) {
 			// Continue with empty tags
 		}
 	}
 
+	// recommendationScope ships with the 9.0 recommendations endpoint, which follows the creator's scope choice
+	if (video?.recommendationScope) {
+		// 30 is the API maximum; the endpoint has no paging
+		const params = { videoId: video.uuid, count: 30 };
+		applyNSFWFilter(params);
+		applyAIUsageFilter(params);
+		const [{ body: recommended }] = httpGET({ url: `${sourceHost}/api/v1/recommendations/videos?${buildQuery(params)}`, parseResponse: true });
+		return new VideoPager(transformVideoResults(recommended.data, false, sourceHost), false);
+	}
+
 	const params = {
 		skipCount: false,
-		tagsOneOf,
+		tagsOneOf: video?.tags ?? [],
 		sort: "-publishedAt",
 		searchTarget: "local"
 	}
