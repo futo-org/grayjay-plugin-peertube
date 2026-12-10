@@ -329,6 +329,12 @@ source.getSearchCapabilities = () => {
 			new FilterCapability("Safe Content Only", "safe_only"),
 			new FilterCapability("NSFW Content Only", "nsfw_only"),
 		], false, "nsfw"),
+		new FilterGroup("AI Usage", [
+			new FilterCapability("Not specified", "1"),
+			new FilterCapability("No AI-generated content", "2"),
+			new FilterCapability("Contains AI-generated content", "3"),
+			new FilterCapability("AI-generated", "4"),
+		], true, "aiUsage"),
 		new FilterGroup("Category", [
 			new FilterCapability("Music", "1"),
 			new FilterCapability("Films", "2"),
@@ -507,6 +513,11 @@ source.search = function (query, type, order, filters) {
 			params.licenceOneOf = filters.license;
 		}
 
+		// Servers before 9.0 ignore aiUsageOneOf and return unfiltered results
+		if (filters.aiUsage && filters.aiUsage.length > 0) {
+			params.aiUsageOneOf = filters.aiUsage;
+		}
+
 		// Search Scope filter
 		if (filters.scope && filters.scope.length > 0) {
 			const scopeFilter = filters.scope[0];
@@ -527,6 +538,7 @@ source.search = function (query, type, order, filters) {
 				if (params.isLive !== undefined) sepiaParams.isLive = params.isLive;
 				if (params.licenceOneOf) sepiaParams.licenceOneOf = params.licenceOneOf;
 				if (params.nsfw) sepiaParams.nsfw = params.nsfw;
+				if (params.aiUsageOneOf) sepiaParams.aiUsageOneOf = params.aiUsageOneOf;
 
 				return getVideoPager('/api/v1/search/videos', sepiaParams, 0, 'https://sepiasearch.org', true);
 			} else if (scopeFilter === "local" && _settings.searchCurrentInstance === true) {
