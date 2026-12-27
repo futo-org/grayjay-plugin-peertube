@@ -1087,7 +1087,9 @@ source.isContentDetailsUrl = function (url) {
 
 		// Check if URL belongs to the base instance and matches content patterns
 		const baseUrl = plugin.config.constants.baseUrl;
-		const isInstanceContentDetails = url.startsWith(`${baseUrl}/videos/watch/`) || url.startsWith(`${baseUrl}/w/`);
+		// Playlist links share these prefixes (/w/p/, /videos/watch/playlist/) and Android checks for videos first.
+		const isInstanceContentDetails = (url.startsWith(`${baseUrl}/videos/watch/`) || url.startsWith(`${baseUrl}/w/`)) &&
+										  !source.isPlaylistUrl(url);
 		if (isInstanceContentDetails) return true;
 
 		const urlTest = new URL(url);
