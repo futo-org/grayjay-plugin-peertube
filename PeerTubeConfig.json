@@ -480,6 +480,7 @@
 	],
 	"changelog": {
 		"29": [
+			"Fix: Videos shown as unavailable when the server times out or has a temporary error;",
 			"Improvement: Rename the PeerTube source to FUTO PeerTube;"
 		],
 		"28": [

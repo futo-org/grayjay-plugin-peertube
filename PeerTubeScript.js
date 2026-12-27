@@ -1170,6 +1170,13 @@ source.getContentDetails = function (url) {
 		}
 
 		log("Failed to get video detail", videoDetails);
+
+		// Android retries a ScriptException but not an UnavailableException.
+		// It also reports a timeout as 408.
+		if (videoDetails.code === 408 || videoDetails.code >= 500) {
+			throw new ScriptException("Failed to retrieve video details from " + url + " (HTTP " + videoDetails.code + ").");
+		}
+
 		throw new UnavailableException("Failed to retrieve video details from " + url + " (HTTP " + videoDetails.code + ").");
 	}
 
