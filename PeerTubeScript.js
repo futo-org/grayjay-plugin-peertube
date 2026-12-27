@@ -1028,20 +1028,14 @@ source.getPlaylist = function(url) {
 
 	const playlistId = extractPlaylistId(cleanUrl);
 	if (!playlistId) {
-		return null;
+		throw new ScriptException(`Failed to extract playlist ID from URL: ${url}`);
 	}
 
 	const sourceBaseUrl = getBaseUrl(cleanUrl);
 	const urlWithParams = `${sourceBaseUrl}/api/v1/video-playlists/${playlistId}`;
 	
-	let playlist;
-	try {
-		// Only use auth for private playlists from the base instance
-		[{ body: playlist }] = httpGET({ url: urlWithParams, useAuthenticated: requiresAuth, parseResponse: true });
-	} catch (e) {
-		log("Failed to get playlist", e);
-		return null;
-	}
+	// Only use auth for private playlists from the base instance
+	const [{ body: playlist }] = httpGET({ url: urlWithParams, useAuthenticated: requiresAuth, parseResponse: true });
 	
 	const thumbnailUrl = getPlaylistThumbnailUrl(playlist, sourceBaseUrl);
 	

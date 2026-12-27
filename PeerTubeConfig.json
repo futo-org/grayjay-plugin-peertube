@@ -482,6 +482,7 @@
 		"29": [
 			"Fix: Videos shown as unavailable when the server times out or has a temporary error;",
 			"Fix: Shared or tapped playlist links from the source's own instance opening as unavailable videos on Android;",
+			"Fix: Playlists that fail to load showing an internal error instead of the reason;",
 			"Improvement: Rename the PeerTube source to FUTO PeerTube;"
 		],
 		"28": [
