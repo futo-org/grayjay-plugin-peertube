@@ -81,6 +81,11 @@ source.enable = function (conf, settings, saveStateStr) {
 
 	let didSaveState = false;
 
+	// Template instances carry the server in setup, the other configs in constants
+	if (plugin?.setup?.serverAddress) {
+		plugin.config.constants.baseUrl = plugin.setup.serverAddress;
+	}
+
 	if (IS_TESTING && !plugin?.config?.constants?.baseUrl) {
 		plugin = {
 			config: {
