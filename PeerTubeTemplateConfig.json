@@ -497,7 +497,8 @@
 			"Fix: Shared or tapped playlist links from the source's own instance opening as unavailable videos on Android;",
 			"Fix: Playlists that fail to load showing an internal error instead of the reason;",
 			"Feature: Preview images while seeking, on PeerTube 6+ videos that have them;",
-			"Feature: Add your own PeerTube server as a source from a template;"
+			"Feature: Add your own PeerTube server as a source from a template;",
+			"Improvement: Sync known instances with joinpeertube.org, fedidb.org and fedilist.com;"
 		],
 		"28": [
 			"Fix: Missing video and playlist thumbnails on some PeerTube 9 instances;",
