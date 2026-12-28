@@ -1121,13 +1121,14 @@ source.getContentDetails = function (url) {
 
 	const sourceBaseUrl = getBaseUrl(url);
 	
-	// Create a batch request for video details, captions, chapters, instance config
+	// Create a batch request for video details, captions, chapters, instance config, storyboards
 	// and optionally instance about/stats if showInstanceInfo is enabled
 	const requests = [
 		`${sourceBaseUrl}/api/v1/videos/${videoId}`,
 		`${sourceBaseUrl}/api/v1/videos/${videoId}/captions`,
 		`${sourceBaseUrl}/api/v1/videos/${videoId}/chapters`,
-		`${sourceBaseUrl}/api/v1/config`
+		`${sourceBaseUrl}/api/v1/config`,
+		`${sourceBaseUrl}/api/v1/videos/${videoId}/storyboards`
 	];
 	if (_settings.showInstanceInfo && getInstanceInfoCache()[sourceBaseUrl] === undefined) {
 		requests.push(
@@ -1135,13 +1136,15 @@ source.getContentDetails = function (url) {
 			`${sourceBaseUrl}/api/v1/server/stats`
 		);
 	}
-	const responses = httpGET(requests);
-	const videoDetails = responses[0];
-	const captionsData = responses[1];
-	const chaptersData = responses[2];
-	const instanceConfig = responses[3];
-	const aboutResp = responses[4];
-	const statsResp = responses[5];
+	const [
+		videoDetails,
+		captionsData,
+		chaptersData,
+		instanceConfig,
+		storyboardsData,
+		aboutResp,
+		statsResp
+	] = httpGET(requests);
 	
 	if (!videoDetails.isOk) {
 		throwIfCaptcha(videoDetails);
@@ -1267,6 +1270,15 @@ source.getContentDetails = function (url) {
 			obj?.dislikes ?? 0
 		)
 	});
+
+	// Both apps only check that the function exists, so it is set only when there is a storyboard.
+	// Android's PlatformVideoDetails constructor does not copy it.
+	const seekThumbnailProvider = createSeekThumbnailProvider(storyboardsData, sourceBaseUrl, obj.duration);
+	if (seekThumbnailProvider) {
+		result.getSeekThumbnailProvider = function () {
+			return seekThumbnailProvider;
+		};
+	}
 
 	if (IS_TESTING) {
 		source.getContentRecommendations(url, obj);
@@ -1861,6 +1873,59 @@ function extractChapters(chaptersData, videoDuration) {
 		});
 	} catch (e) {
 		return [];
+	}
+}
+
+/**
+ * Builds the provider for the preview images shown while seeking (PeerTube 6.0+).
+ * @param {Object} storyboardsResponse - HTTP response of the storyboards endpoint
+ * @param {string} baseUrl - Base URL used for the relative `storyboardPath` of older servers
+ * @param {number} videoDuration - Total duration of the video in seconds
+ * @returns {Object|null} Seek thumbnail provider, or null when the video has no storyboard
+ */
+function createSeekThumbnailProvider(storyboardsResponse, baseUrl, videoDuration) {
+	if (!storyboardsResponse.isOk) {
+		log("Failed to get video storyboards", storyboardsResponse);
+		return null;
+	}
+
+	try {
+		const storyboard = JSON.parse(storyboardsResponse.body).storyboards[0];
+		// PeerTube accepts zeros in storyboards from other servers; a zero duration would never end the loop below
+		if (!storyboard?.spriteDuration || !storyboard.spriteWidth || !storyboard.spriteHeight) {
+			return null;
+		}
+
+		const columns = Math.floor(storyboard.totalWidth / storyboard.spriteWidth);
+		const rows = Math.floor(storyboard.totalHeight / storyboard.spriteHeight);
+		const intervalMs = storyboard.spriteDuration * 1000;
+
+		const frames = [];
+		for (let time = 0; time < videoDuration * 1000; time += intervalMs) {
+			// The sheet can end before the video does; PeerTube's player repeats the last sprite too
+			const spriteIndex = Math.min(frames.length, columns * rows - 1);
+			frames.push({
+				time: time,
+				x: (spriteIndex % columns) * storyboard.spriteWidth,
+				y: Math.floor(spriteIndex / columns) * storyboard.spriteHeight,
+				w: storyboard.spriteWidth,
+				h: storyboard.spriteHeight
+			});
+		}
+
+		const thumbnail = {
+			url: storyboard.fileUrl ?? `${baseUrl}${storyboard.storyboardPath}`,
+			frames: frames
+		};
+		return {
+			resolutionMs: intervalMs,
+			getThumbnail: function () {
+				return thumbnail;
+			}
+		};
+	} catch (e) {
+		log("Error parsing storyboards data", e);
+		return null;
 	}
 }
 

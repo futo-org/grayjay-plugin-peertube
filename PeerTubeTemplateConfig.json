@@ -496,6 +496,7 @@
 			"Fix: Videos shown as unavailable when the server times out or has a temporary error;",
 			"Fix: Shared or tapped playlist links from the source's own instance opening as unavailable videos on Android;",
 			"Fix: Playlists that fail to load showing an internal error instead of the reason;",
+			"Feature: Preview images while seeking, on PeerTube 6+ videos that have them;",
 			"Feature: Add your own PeerTube server as a source from a template;"
 		],
 		"28": [
